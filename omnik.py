@@ -452,8 +452,15 @@ def action_fault_remove(args):
 def action_monitor(args):
     try:
         while True:
-            st = fetch_status(args.ip, timeout=args.timeout)
             ts = time.strftime("%H:%M:%S")
+            try:
+                st = fetch_status(args.ip, timeout=args.timeout)
+            except Exception as e:
+                # transient read failure (timeout, network blip): report and
+                # keep polling instead of crashing the whole monitor
+                print("%s  <status read failed: %s>" % (ts, e), flush=True)
+                time.sleep(args.interval)
+                continue
             alarm = st["alarm"] or "none"
             print("%s  now=%5s W  today=%6.2f kWh  total=%9.2f kWh  fw=%s  alarm=%s"
                   % (ts, st["now_w"], st["today_kwh"], st["total_kwh"],
